@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>KING Mail - Free Temporary Email Address</title>
+<meta name="description" content="Get a free temporary email address with KING Mail. No sign-up. Copy the address and read incoming messages in your browser.">
+<link rel="canonical" href="https://king-mail-sepia.vercel.app/">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0d0f2b; color: #eef; min-height: 100vh; padding: 24px 16px; line-height: 1.5; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 2.2rem; }
+  h1 span { color: #a970ff; }
+  .sub { text-align: center; color: #aab; margin-bottom: 20px; }
+  .card { background: #181b45; border: 1px solid #34387a; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  #address { width: 100%; padding: 14px; font-size: 1.05rem; text-align: center; background: #0d0f2b; color: #fff; border: 1px dashed #a970ff; border-radius: 10px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { flex: 1; min-width: 120px; padding: 11px; border: 0; border-radius: 10px; background: #7c3aed; color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #status { text-align: center; color: #aab; min-height: 1.5em; margin-top: 10px; font-size: .9rem; }
+  .mail { display: block; width: 100%; text-align: left; background: #0d0f2b; margin-top: 8px; font-weight: 400; overflow-wrap: anywhere; }
+  .mail.unread { border-left: 4px solid #a970ff; font-weight: 700; }
+  #reader { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #34387a; }
+  h2 ~ h2 { margin-top: 16px; }
+  #body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
+  a { color: #c4a1ff; }
+  .note { font-size: .85rem; color: #aab; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>👑 KING <span>Mail</span></h1>
+  <p class="sub">Free temporary email address</p>
+
+  <div class="card">
+    <input id="address" readonly value="Creating your address..." aria-label="Your temporary email address">
+    <div class="buttons">
+      <button id="copy">Copy</button>
+      <button id="refresh">Refresh</button>
+      <button id="new">New address</button>
+    </div>
+    <p id="status" role="status"></p>
+  </div>
+
+  <div class="card">
+    <h2>My addresses</h2>
+    <p class="note">Your last 10 addresses, saved in this browser only.</p>
+    <div id="history"></div>
+    <div class="buttons"><button id="clear">Clear list</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Inbox</h2>
+    <div id="inbox"><p class="note">No messages yet.</p></div>
+    <div id="reader">
+      <h3 id="subject"></h3>
+      <p class="note" id="from"></p>
+      <div id="body"></div>
+      <div class="buttons">
+        <button id="close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Saved messages</h2>
+    <p class="note">The last 20 messages you opened, saved in this browser only.</p>
+    <div id="saved"></div>
+    <div class="buttons"><button id="clearSaved">Delete saved messages</button></div>
+  </div>
+
+  <div class="card">
+    <h2>How it works</h2>
+    <p>1. KING Mail creates a temporary email address for you. No sign-up is needed.</p>
+    <p>2. Press Copy and use the address where you need to receive a message.</p>
+    <p>3. Wait for the message to appear in your inbox, then open it.</p>
+    <h2>When not to use it</h2>
+    <p>Do not use a temporary email for banking, passwords or any account you want to keep. Inboxes are public.</p>
+  </div>
+
+  <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. DummyInbox deletes messages after 48 hours; copies saved in your browser stay until removed.</p>
+  <p class="note">Email service provided by <a href="https://dummyinbox.com" target="_blank" rel="noopener">DummyInbox</a></p>
+  <p class="note"><a href="what-is-temp-mail.html">What is temp mail?</a> &middot; <a href="about.html">About</a> &middot; <a href="privacy.html">Privacy Policy</a></p>
+</main>
+
+<script>
+const API = "https://dummyinbox.com/api/v1";
+const $ = id => document.getElementById(id);
+let address = null;
+let busy = false;
+let history10 = [];
+
+async function api(path) {
+  const res = await fetch(API + path);
+  if (!res.ok) {
+    throw new Error(res.status === 429 ? "Too many requests. Wait one minute." : "Request failed (" + res.status + ")");
+  }
+  return res.json();
+}
+
+const setStatus = text => $("status").textContent = text;
+const inboxPath = a => "/inboxes/" + encodeURIComponent(a) + "/messages";
+
+function randomText(length) {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from(crypto.getRandomValues(new Uint32Array(length)), n => chars[n % chars.length]).join("");
+}
+
+function getHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("kingmail-history"));
+    if (Array.isArray(saved)) return saved;
+  } catch (e) {}
+  return history10;
+}
+
+function setHistory(items) {
+  history10 = items;
+  try { localStorage.setItem("kingmail-history", JSON.stringify(items)); } catch (e) {}
+  showHistory();
+}
+
+// Newest new address goes first; reopening an old one keeps its place.
+function remember(a) {
+  const items = getHistory();
+  if (items.includes(a)) showHistory();
+  else setHistory([a, ...items].slice(0, 10));
+}
+
+function showHistory() {
+  $("history").textContent = "";
+  for (const a of getHistory()) {
+    const button = document.createElement("button");
+    button.className = "mail" + (a === address ? " unread" : "");
+    button.textContent = a;
+    button.onclick = () => openAddress(a);
+    $("history").appendChild(button);
+  }
+}
+
+function openAddress(a) {
+  address = a;
+  try { localStorage.setItem("kingmail-address", a); } catch (e) {}
+  showAccount();
+  loadInbox();
+}
+
+function showAccount() {
+  remember(address);
+  $("address").value = address;
+  $("reader").style.display = "none";
+  $("inbox").innerHTML = '<p class="note">No messages yet.</p>';
+}
+
+async function createAddress() {
+  $("new").disabled = true;
+  setStatus("Creating a new address...");
+  try {
+    const data = await api("/domains");
+    const domains = Array.isArray(data) ? data : data.domains;
+    const first = domains[0];
+    const domain = typeof first === "string" ? first : first.domain;
+    address = "king" + randomText(12) + "@" + domain;
+    try { localStorage.setItem("kingmail-address", address); } catch (e) {}
+    showAccount();
+    await loadInbox();
+  } catch (e) {
+    setStatus("Could not create an address. " + e.message);
+  } finally {
+    $("new").disabled = false;
+  }
+}
+
+async function loadInbox() {
+  if (!address || busy) return;
+  busy = true;
+  const current = address;
+  try {
+    const { messages } = await api(inboxPath(current) + "?limit=20");
+    if (current !== address) return;   // address changed while loading
+    $("inbox").innerHTML = messages.length ? "" : '<p class="note">No messages yet.</p>';
+    for (const m of messages) {
+      const button = document.createElement("button");
+      button.className = "mail";
+      button.textContent = (m.fromName || m.from || "Unknown") + " - " + (m.subject || "(no subject)");
+      button.onclick = () => openMessage(m.id);
+      $("inbox").appendChild(button);
+    }
+    setStatus("Checks for new mail every 10 seconds.");
+  } catch (e) {
+    setStatus("Could not load the inbox. " + e.message);
+  } finally {
+    busy = false;
+    if (current !== address) loadInbox();   // switched while loading
+  }
+}
+
+// Shows email as plain text, so code hidden in an email cannot run on your site.
+function showText(text) {
+  $("body").textContent = "";
+  for (const part of text.split(/(https?:\/\/[^\s<>"\]\)]+)/)) {
+    if (/^https?:\/\//.test(part)) {
+      const link = document.createElement("a");
+      link.href = link.textContent = part;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      $("body").appendChild(link);
+    } else {
+      $("body").appendChild(document.createTextNode(part));
+    }
+  }
+}
+
+function htmlToText(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style, script").forEach(el => el.remove());
+  doc.querySelectorAll("a[href^='http']").forEach(a => a.append(" " + a.getAttribute("href") + " "));
+  return doc.body.textContent.replace(/\n\s*\n+/g, "\n\n").trim();
+}
+
+let savedMessages = [];
+try {
+  const stored = JSON.parse(localStorage.getItem("kingmail-saved"));
+  if (Array.isArray(stored)) savedMessages = stored;
+} catch (e) {}
+
+function setSaved(items) {
+  savedMessages = items;
+  try { localStorage.setItem("kingmail-saved", JSON.stringify(items)); } catch (e) {}
+  showSaved();
+}
+
+function showSaved() {
+  $("saved").textContent = "";
+  for (const m of savedMessages) {
+    const button = document.createElement("button");
+    button.className = "mail";
+    button.textContent = m.from + " - " + m.subject + (m.to ? " (to " + m.to + ")" : "");
+    button.onclick = () => renderMessage(m, $("saved"));
+    $("saved").appendChild(button);
+  }
+}
+
+function renderMessage(m, list) {
+  list.after($("reader"));
+  $("subject").textContent = m.subject;
+  $("from").textContent = "From: " + m.from + (m.to ? " | To: " + m.to : "");
+  showText(m.text);
+  $("reader").style.display = "block";
+}
+
+async function openMessage(id) {
+  const to = address;
+  try {
+    const { message } = await api(inboxPath(to) + "/" + encodeURIComponent(id));
+    const m = {
+      id,
+      to,
+      from: message.from || "Unknown",
+      subject: message.subject || "(no subject)",
+      text: ((message.html && htmlToText(message.html)) || (message.text || "").trim() || "(empty message)").slice(0, 20000)
+    };
+    renderMessage(m, $("inbox"));
+    setSaved([m, ...savedMessages.filter(x => x.id !== id)].slice(0, 20));
+  } catch (e) {
+    setStatus("Could not open the message. " + e.message);
+  }
+}
+
+$("clearSaved").onclick = () => {
+  if (!confirm("Delete all saved messages from this browser?")) return;
+  setSaved([]);
+  $("reader").style.display = "none";
+};
+showSaved();
+
+$("copy").onclick = async () => {
+  if (!address) return;
+  try {
+    await navigator.clipboard.writeText(address);
+    setStatus("Address copied!");
+  } catch (e) {
+    $("address").select();
+    setStatus("Press and hold (or Ctrl+C) to copy.");
+  }
+};
+$("refresh").onclick = loadInbox;
+$("new").onclick = () => {
+  if (!address || confirm("Get a new address? You will leave this inbox.")) createAddress();
+};
+$("clear").onclick = () => {
+  if (confirm("Clear your saved addresses? The current one stays.")) setHistory(address ? [address] : []);
+};
+$("close").onclick = () => $("reader").style.display = "none";
+
+try { address = localStorage.getItem("kingmail-address"); } catch (e) {}
+if (address) { showAccount(); loadInbox(); } else { createAddress(); }
+setInterval(() => { if (!document.hidden) loadInbox(); }, 10000);
+</script>
+</body>
+</html>
