@@ -57,6 +57,7 @@
 
   <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. Messages are deleted after 48 hours.</p>
   <p class="note">Email service provided by <a href="https://dummyinbox.com" target="_blank" rel="noopener">DummyInbox</a></p>
+  <p class="note"><a href="about.html">About</a> &middot; <a href="privacy.html">Privacy Policy</a></p>
 </main>
 
 <script>
@@ -157,7 +158,7 @@ async function openMessage(id) {
     const { message: m } = await api(inboxPath(address) + "/" + encodeURIComponent(id));
     $("subject").textContent = m.subject || "(no subject)";
     $("from").textContent = "From: " + (m.from || "Unknown");
-    showText(m.html ? htmlToText(m.html) : m.text || "(empty message)");
+    showText((m.html && htmlToText(m.html)) || (m.text || "").trim() || "(empty message)");
     $("reader").style.display = "block";
     $("reader").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
