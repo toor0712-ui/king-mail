@@ -44,6 +44,13 @@
   </div>
 
   <div class="card">
+    <h2>My addresses</h2>
+    <p class="note">Your last 10 addresses, saved in this browser only.</p>
+    <div id="history"></div>
+    <div class="buttons"><button id="clear">Clear list</button></div>
+  </div>
+
+  <div class="card">
     <h2>Inbox</h2>
     <div id="inbox"><p class="note">No messages yet.</p></div>
   </div>
@@ -76,6 +83,7 @@ const API = "https://dummyinbox.com/api/v1";
 const $ = id => document.getElementById(id);
 let address = null;
 let busy = false;
+let history10 = [];
 
 async function api(path) {
   const res = await fetch(API + path);
@@ -93,7 +101,47 @@ function randomText(length) {
   return Array.from(crypto.getRandomValues(new Uint32Array(length)), n => chars[n % chars.length]).join("");
 }
 
+function getHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("kingmail-history"));
+    if (Array.isArray(saved)) return saved;
+  } catch (e) {}
+  return history10;
+}
+
+function setHistory(items) {
+  history10 = items;
+  try { localStorage.setItem("kingmail-history", JSON.stringify(items)); } catch (e) {}
+  showHistory();
+}
+
+// Newest new address goes first; reopening an old one keeps its place.
+function remember(a) {
+  const items = getHistory();
+  if (items.includes(a)) showHistory();
+  else setHistory([a, ...items].slice(0, 10));
+}
+
+function showHistory() {
+  $("history").textContent = "";
+  for (const a of getHistory()) {
+    const button = document.createElement("button");
+    button.className = "mail" + (a === address ? " unread" : "");
+    button.textContent = a;
+    button.onclick = () => openAddress(a);
+    $("history").appendChild(button);
+  }
+}
+
+function openAddress(a) {
+  address = a;
+  try { localStorage.setItem("kingmail-address", a); } catch (e) {}
+  showAccount();
+  loadInbox();
+}
+
 function showAccount() {
+  remember(address);
   $("address").value = address;
   $("reader").style.display = "none";
   $("inbox").innerHTML = '<p class="note">No messages yet.</p>';
@@ -138,6 +186,7 @@ async function loadInbox() {
     setStatus("Could not load the inbox. " + e.message);
   } finally {
     busy = false;
+    if (current !== address) loadInbox();   // switched while loading
   }
 }
 
@@ -190,6 +239,9 @@ $("copy").onclick = async () => {
 $("refresh").onclick = loadInbox;
 $("new").onclick = () => {
   if (!address || confirm("Get a new address? You will leave this inbox.")) createAddress();
+};
+$("clear").onclick = () => {
+  if (confirm("Clear your saved addresses? The current one stays.")) setHistory(address ? [address] : []);
 };
 $("close").onclick = () => $("reader").style.display = "none";
 
