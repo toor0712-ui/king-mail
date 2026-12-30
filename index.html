@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KING Mail - Free Temporary Email</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0d0f2b; color: #eef; min-height: 100vh; padding: 24px 16px; line-height: 1.5; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 2.2rem; }
+  h1 span { color: #a970ff; }
+  .sub { text-align: center; color: #aab; margin-bottom: 20px; }
+  .card { background: #181b45; border: 1px solid #34387a; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  #address { width: 100%; padding: 14px; font-size: 1.05rem; text-align: center; background: #0d0f2b; color: #fff; border: 1px dashed #a970ff; border-radius: 10px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { flex: 1; min-width: 120px; padding: 11px; border: 0; border-radius: 10px; background: #7c3aed; color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #status { text-align: center; color: #aab; min-height: 1.5em; margin-top: 10px; font-size: .9rem; }
+  .mail { display: block; width: 100%; text-align: left; background: #0d0f2b; margin-top: 8px; font-weight: 400; overflow-wrap: anywhere; }
+  .mail.unread { border-left: 4px solid #a970ff; font-weight: 700; }
+  #reader { display: none; }
+  #body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
+  a { color: #c4a1ff; }
+  .note { font-size: .85rem; color: #aab; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>👑 KING <span>Mail</span></h1>
+  <p class="sub">Free temporary email address</p>
+
+  <div class="card">
+    <input id="address" readonly value="Creating your address..." aria-label="Your temporary email address">
+    <div class="buttons">
+      <button id="copy">Copy</button>
+      <button id="refresh">Refresh</button>
+      <button id="new">New address</button>
+    </div>
+    <p id="status" role="status"></p>
+  </div>
+
+  <div class="card">
+    <h2>Inbox</h2>
+    <div id="inbox"><p class="note">No messages yet.</p></div>
+  </div>
+
+  <div class="card" id="reader">
+    <h3 id="subject"></h3>
+    <p class="note" id="from"></p>
+    <div id="body"></div>
+    <div class="buttons">
+      <button id="close">Close</button>
+      <button id="delete">Delete message</button>
+    </div>
+  </div>
+
+  <p class="note">Don't use this for important accounts. You can lose access to a temporary inbox at any time.</p>
+  <p class="note">Email service provided by <a href="https://mail.tm" target="_blank" rel="noopener">Mail.tm</a></p>
+</main>
+
+<script>
+const API = "https://api.mail.tm";
+const $ = id => document.getElementById(id);
+let account = null;   // { id, address, token }
+let openId = null;
+let busy = false;
+
+async function api(path, options = {}, token) {
+  const headers = { Accept: "application/ld+json" };
+  if (options.body) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = "Bearer " + token;
+  const res = await fetch(API + path, { ...options, headers });
+  if (!res.ok) {
+    const error = new Error("Request failed (" + res.status + ")");
+    error.status = res.status;
+    throw error;
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+const list = data => Array.isArray(data) ? data : data["hydra:member"] || [];
+const setStatus = text => $("status").textContent = text;
+
+function randomText(length) {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from(crypto.getRandomValues(new Uint32Array(length)), n => chars[n % chars.length]).join("");
+}
+
+function save() {
+  try { localStorage.setItem("kingmail", JSON.stringify(account)); } catch (e) {}
+}
+
+async function createAddress() {
+  $("new").disabled = true;
+  setStatus("Creating a new address...");
+  try {
+    const domains = list(await api("/domains")).filter(d => d.isActive !== false);
+    if (!domains.length) throw new Error("No email domain available");
+    const address = "king" + randomText(8) + "@" + domains[0].domain;
+    const password = randomText(20);
+    const body = JSON.stringify({ address, password });
+    const created = await api("/accounts", { method: "POST", body });
+    const { token } = await api("/token", { method: "POST", body });
+    account = { id: created.id, address, token };
+    save();
+    showAccount();
+    await loadInbox();
+  } catch (e) {
+    setStatus("Could not create an address. Wait a moment and try again. " + e.message);
+  } finally {
+    $("new").disabled = false;
+  }
+}
+
+function showAccount() {
+  $("address").value = account.address;
+  $("reader").style.display = "none";
+  openId = null;
+  $("inbox").innerHTML = '<p class="note">No messages yet.</p>';
+}
+
+async function loadInbox() {
+  if (!account || busy) return;
+  busy = true;
+  const current = account;
+  try {
+    const messages = list(await api("/messages", {}, current.token));
+    if (current !== account) return;   // address changed while loading
+    $("inbox").innerHTML = messages.length ? "" : '<p class="note">No messages yet.</p>';
+    for (const m of messages) {
+      const button = document.createElement("button");
+      button.className = "mail" + (m.seen ? "" : " unread");
+      button.textContent = (m.from?.address || "Unknown") + " - " + (m.subject || "(no subject)");
+      button.onclick = () => openMessage(m.id);
+      $("inbox").appendChild(button);
+    }
+    setStatus("Checks for new mail every 5 seconds.");
+  } catch (e) {
+    setStatus(e.status === 401 ? "This address has expired. Press New address." : "Could not load the inbox. " + e.message);
+  } finally {
+    busy = false;
+  }
+}
+
+// Shows email as plain text, so code hidden in an email cannot run on your site.
+function showText(text) {
+  $("body").textContent = "";
+  for (const part of text.split(/(https?:\/\/[^\s<>"\]\)]+)/)) {
+    if (/^https?:\/\//.test(part)) {
+      const link = document.createElement("a");
+      link.href = link.textContent = part;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      $("body").appendChild(link);
+    } else {
+      $("body").appendChild(document.createTextNode(part));
+    }
+  }
+}
+
+function htmlToText(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style, script").forEach(el => el.remove());
+  doc.querySelectorAll("a[href^='http']").forEach(a => a.append(" " + a.getAttribute("href") + " "));
+  return doc.body.textContent.replace(/\n\s*\n+/g, "\n\n").trim();
+}
+
+async function openMessage(id) {
+  try {
+    const m = await api("/messages/" + id, {}, account.token);
+    openId = id;
+    $("subject").textContent = m.subject || "(no subject)";
+    $("from").textContent = "From: " + (m.from?.address || "Unknown");
+    const html = (m.html || []).join("");
+    showText(html ? htmlToText(html) : m.text || "(empty message)");
+    $("reader").style.display = "block";
+    $("reader").scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    setStatus("Could not open the message. " + e.message);
+  }
+}
+
+$("copy").onclick = async () => {
+  if (!account) return;
+  try {
+    await navigator.clipboard.writeText(account.address);
+    setStatus("Address copied!");
+  } catch (e) {
+    $("address").select();
+    setStatus("Press and hold (or Ctrl+C) to copy.");
+  }
+};
+$("refresh").onclick = loadInbox;
+$("new").onclick = () => {
+  if (!account || confirm("Get a new address? You will lose this inbox.")) createAddress();
+};
+$("close").onclick = () => $("reader").style.display = "none";
+$("delete").onclick = async () => {
+  try {
+    await api("/messages/" + openId, { method: "DELETE" }, account.token);
+    $("reader").style.display = "none";
+    await loadInbox();
+  } catch (e) {
+    setStatus("Could not delete the message. " + e.message);
+  }
+};
+
+try { account = JSON.parse(localStorage.getItem("kingmail")); } catch (e) {}
+if (account) { showAccount(); loadInbox(); } else { createAddress(); }
+setInterval(() => { if (!document.hidden) loadInbox(); }, 5000);
+</script>
+</body>
+</html>
