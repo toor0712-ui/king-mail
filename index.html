@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>KING Mail - Free Temporary Email</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -51,93 +52,78 @@
     <div id="body"></div>
     <div class="buttons">
       <button id="close">Close</button>
-      <button id="delete">Delete message</button>
     </div>
   </div>
 
-  <p class="note">Don't use this for important accounts. You can lose access to a temporary inbox at any time.</p>
-  <p class="note">Email service provided by <a href="https://mail.tm" target="_blank" rel="noopener">Mail.tm</a></p>
+  <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. Messages are deleted after 48 hours.</p>
+  <p class="note">Email service provided by <a href="https://dummyinbox.com" target="_blank" rel="noopener">DummyInbox</a></p>
 </main>
 
 <script>
-const API = "https://api.mail.tm";
+const API = "https://dummyinbox.com/api/v1";
 const $ = id => document.getElementById(id);
-let account = null;   // { id, address, token }
-let openId = null;
+let address = null;
 let busy = false;
 
-async function api(path, options = {}, token) {
-  const headers = { Accept: "application/ld+json" };
-  if (options.body) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = "Bearer " + token;
-  const res = await fetch(API + path, { ...options, headers });
+async function api(path) {
+  const res = await fetch(API + path);
   if (!res.ok) {
-    const error = new Error("Request failed (" + res.status + ")");
-    error.status = res.status;
-    throw error;
+    throw new Error(res.status === 429 ? "Too many requests. Wait one minute." : "Request failed (" + res.status + ")");
   }
-  return res.status === 204 ? null : res.json();
+  return res.json();
 }
 
-const list = data => Array.isArray(data) ? data : data["hydra:member"] || [];
 const setStatus = text => $("status").textContent = text;
+const inboxPath = a => "/inboxes/" + encodeURIComponent(a) + "/messages";
 
 function randomText(length) {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   return Array.from(crypto.getRandomValues(new Uint32Array(length)), n => chars[n % chars.length]).join("");
 }
 
-function save() {
-  try { localStorage.setItem("kingmail", JSON.stringify(account)); } catch (e) {}
+function showAccount() {
+  $("address").value = address;
+  $("reader").style.display = "none";
+  $("inbox").innerHTML = '<p class="note">No messages yet.</p>';
 }
 
 async function createAddress() {
   $("new").disabled = true;
   setStatus("Creating a new address...");
   try {
-    const domains = list(await api("/domains")).filter(d => d.isActive !== false);
-    if (!domains.length) throw new Error("No email domain available");
-    const address = "king" + randomText(8) + "@" + domains[0].domain;
-    const password = randomText(20);
-    const body = JSON.stringify({ address, password });
-    const created = await api("/accounts", { method: "POST", body });
-    const { token } = await api("/token", { method: "POST", body });
-    account = { id: created.id, address, token };
-    save();
+    const data = await api("/domains");
+    const domains = Array.isArray(data) ? data : data.domains;
+    const first = domains[0];
+    const domain = typeof first === "string" ? first : first.domain;
+    address = "king" + randomText(12) + "@" + domain;
+    try { localStorage.setItem("kingmail-address", address); } catch (e) {}
     showAccount();
     await loadInbox();
   } catch (e) {
-    setStatus("Could not create an address. Wait a moment and try again. " + e.message);
+    setStatus("Could not create an address. " + e.message);
   } finally {
     $("new").disabled = false;
   }
 }
 
-function showAccount() {
-  $("address").value = account.address;
-  $("reader").style.display = "none";
-  openId = null;
-  $("inbox").innerHTML = '<p class="note">No messages yet.</p>';
-}
-
 async function loadInbox() {
-  if (!account || busy) return;
+  if (!address || busy) return;
   busy = true;
-  const current = account;
+  const current = address;
   try {
-    const messages = list(await api("/messages", {}, current.token));
-    if (current !== account) return;   // address changed while loading
+    const { messages } = await api(inboxPath(current) + "?limit=20");
+    if (current !== address) return;   // address changed while loading
     $("inbox").innerHTML = messages.length ? "" : '<p class="note">No messages yet.</p>';
     for (const m of messages) {
       const button = document.createElement("button");
-      button.className = "mail" + (m.seen ? "" : " unread");
-      button.textContent = (m.from?.address || "Unknown") + " - " + (m.subject || "(no subject)");
+      button.className = "mail";
+      button.textContent = (m.fromName || m.from || "Unknown") + " - " + (m.subject || "(no subject)");
       button.onclick = () => openMessage(m.id);
       $("inbox").appendChild(button);
     }
-    setStatus("Checks for new mail every 5 seconds.");
+    setStatus("Checks for new mail every 10 seconds.");
   } catch (e) {
-    setStatus(e.status === 401 ? "This address has expired. Press New address." : "Could not load the inbox. " + e.message);
+    setStatus("Could not load the inbox. " + e.message);
   } finally {
     busy = false;
   }
@@ -168,12 +154,10 @@ function htmlToText(html) {
 
 async function openMessage(id) {
   try {
-    const m = await api("/messages/" + id, {}, account.token);
-    openId = id;
+    const { message: m } = await api(inboxPath(address) + "/" + encodeURIComponent(id));
     $("subject").textContent = m.subject || "(no subject)";
-    $("from").textContent = "From: " + (m.from?.address || "Unknown");
-    const html = (m.html || []).join("");
-    showText(html ? htmlToText(html) : m.text || "(empty message)");
+    $("from").textContent = "From: " + (m.from || "Unknown");
+    showText(m.html ? htmlToText(m.html) : m.text || "(empty message)");
     $("reader").style.display = "block";
     $("reader").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
@@ -182,9 +166,9 @@ async function openMessage(id) {
 }
 
 $("copy").onclick = async () => {
-  if (!account) return;
+  if (!address) return;
   try {
-    await navigator.clipboard.writeText(account.address);
+    await navigator.clipboard.writeText(address);
     setStatus("Address copied!");
   } catch (e) {
     $("address").select();
@@ -193,22 +177,13 @@ $("copy").onclick = async () => {
 };
 $("refresh").onclick = loadInbox;
 $("new").onclick = () => {
-  if (!account || confirm("Get a new address? You will lose this inbox.")) createAddress();
+  if (!address || confirm("Get a new address? You will leave this inbox.")) createAddress();
 };
 $("close").onclick = () => $("reader").style.display = "none";
-$("delete").onclick = async () => {
-  try {
-    await api("/messages/" + openId, { method: "DELETE" }, account.token);
-    $("reader").style.display = "none";
-    await loadInbox();
-  } catch (e) {
-    setStatus("Could not delete the message. " + e.message);
-  }
-};
 
-try { account = JSON.parse(localStorage.getItem("kingmail")); } catch (e) {}
-if (account) { showAccount(); loadInbox(); } else { createAddress(); }
-setInterval(() => { if (!document.hidden) loadInbox(); }, 5000);
+try { address = localStorage.getItem("kingmail-address"); } catch (e) {}
+if (address) { showAccount(); loadInbox(); } else { createAddress(); }
+setInterval(() => { if (!document.hidden) loadInbox(); }, 10000);
 </script>
 </body>
 </html>
