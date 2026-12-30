@@ -249,7 +249,6 @@ function renderMessage(m, list) {
   $("from").textContent = "From: " + m.from + (m.to ? " | To: " + m.to : "");
   showText(m.text);
   $("reader").style.display = "block";
-  $("reader").scrollIntoView({ behavior: "smooth" });
 }
 
 async function openMessage(id) {
