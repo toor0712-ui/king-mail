@@ -237,7 +237,7 @@ function showSaved() {
   for (const m of savedMessages) {
     const button = document.createElement("button");
     button.className = "mail";
-    button.textContent = m.from + " - " + m.subject;
+    button.textContent = m.from + " - " + m.subject + (m.to ? " (to " + m.to + ")" : "");
     button.onclick = () => renderMessage(m);
     $("saved").appendChild(button);
   }
@@ -245,17 +245,19 @@ function showSaved() {
 
 function renderMessage(m) {
   $("subject").textContent = m.subject;
-  $("from").textContent = "From: " + m.from;
+  $("from").textContent = "From: " + m.from + (m.to ? " | To: " + m.to : "");
   showText(m.text);
   $("reader").style.display = "block";
   $("reader").scrollIntoView({ behavior: "smooth" });
 }
 
 async function openMessage(id) {
+  const to = address;
   try {
-    const { message } = await api(inboxPath(address) + "/" + encodeURIComponent(id));
+    const { message } = await api(inboxPath(to) + "/" + encodeURIComponent(id));
     const m = {
       id,
+      to,
       from: message.from || "Unknown",
       subject: message.subject || "(no subject)",
       text: ((message.html && htmlToText(message.html)) || (message.text || "").trim() || "(empty message)").slice(0, 20000)
