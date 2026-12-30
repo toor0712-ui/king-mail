@@ -22,6 +22,8 @@
   #status { text-align: center; color: #aab; min-height: 1.5em; margin-top: 10px; font-size: .9rem; }
   .mail { display: block; width: 100%; text-align: left; background: #0d0f2b; margin-top: 8px; font-weight: 400; overflow-wrap: anywhere; }
   .mail.unread { border-left: 4px solid #a970ff; font-weight: 700; }
+  #translate { text-align: right; margin-bottom: 8px; }
+  #qr { display: none; width: max-content; margin: 12px auto 0; padding: 12px; background: #fff; border-radius: 10px; }
   #reader { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #34387a; }
   h2 ~ h2 { margin-top: 16px; }
   #body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
@@ -31,30 +33,33 @@
 </head>
 <body>
 <main>
+  <div id="translate"></div>
   <h1>👑 KING <span>Mail</span></h1>
   <p class="sub">Free temporary email address</p>
 
   <div class="card">
-    <input id="address" readonly value="Creating your address..." aria-label="Your temporary email address">
+    <input id="address" class="notranslate" translate="no" readonly value="Creating your address..." aria-label="Your temporary email address">
     <div class="buttons">
       <button id="copy">Copy</button>
       <button id="refresh">Refresh</button>
       <button id="new">New address</button>
+      <button id="qrButton">QR code</button>
     </div>
+    <div id="qr" class="notranslate" translate="no"></div>
     <p id="status" role="status"></p>
   </div>
 
   <div class="card">
     <h2>My addresses</h2>
     <p class="note">Your last 10 addresses, saved in this browser only.</p>
-    <div id="history"></div>
+    <div id="history" class="notranslate" translate="no"></div>
     <div class="buttons"><button id="clear">Clear list</button></div>
   </div>
 
   <div class="card">
     <h2>Inbox</h2>
-    <div id="inbox"><p class="note">No messages yet.</p></div>
-    <div id="reader">
+    <div id="inbox" class="notranslate" translate="no"><p class="note">No messages yet.</p></div>
+    <div id="reader" class="notranslate" translate="no">
       <h3 id="subject"></h3>
       <p class="note" id="from"></p>
       <div id="body"></div>
@@ -67,7 +72,7 @@
   <div class="card">
     <h2>Saved messages</h2>
     <p class="note">The last 20 messages you opened, saved in this browser only.</p>
-    <div id="saved"></div>
+    <div id="saved" class="notranslate" translate="no"></div>
     <div class="buttons"><button id="clearSaved">Delete saved messages</button></div>
   </div>
 
@@ -85,6 +90,7 @@
   <p class="note"><a href="what-is-temp-mail.html">What is temp mail?</a> &middot; <a href="about.html">About</a> &middot; <a href="privacy.html">Privacy Policy</a></p>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const API = "https://dummyinbox.com/api/v1";
 const $ = id => document.getElementById(id);
@@ -148,6 +154,7 @@ function openAddress(a) {
 }
 
 function showAccount() {
+  $("qr").style.display = "none";
   remember(address);
   $("address").value = address;
   $("reader").style.display = "none";
@@ -293,11 +300,28 @@ $("new").onclick = () => {
 $("clear").onclick = () => {
   if (confirm("Clear your saved addresses? The current one stays.")) setHistory(address ? [address] : []);
 };
+$("qrButton").onclick = () => {
+  if (!address) return;
+  const box = $("qr");
+  if (box.style.display === "block") { box.style.display = "none"; return; }
+  if (typeof QRCode === "undefined") { setStatus("QR code could not load. Check your connection and reload."); return; }
+  box.textContent = "";
+  new QRCode(box, { text: address, width: 180, height: 180 });
+  box.style.display = "block";
+};
 $("close").onclick = () => $("reader").style.display = "none";
 
 try { address = localStorage.getItem("kingmail-address"); } catch (e) {}
 if (address) { showAccount(); loadInbox(); } else { createAddress(); }
 setInterval(() => { if (!document.hidden) loadInbox(); }, 10000);
 </script>
+<script>
+window.gtranslateSettings = {
+  default_language: "en",
+  wrapper_selector: "#translate",
+  languages: "en ur hi ar bn pa ps sd fa tr id ms zh-CN zh-TW ja ko vi th tl ta te mr gu kn ml ne si my km lo es pt fr de it nl pl ru uk ro el cs sk hu bg sr hr sl sv no da fi et lv lt is ga cy sq mk bs mt eu ca gl be ka hy az kk uz ky tg mn iw yi sw am ha ig yo zu xh so af mg".split(" ")
+};
+</script>
+<script src="https://cdn.gtranslate.net/widgets/latest/dropdown.js" defer></script>
 </body>
 </html>
