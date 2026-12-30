@@ -55,6 +55,13 @@
     <div id="inbox"><p class="note">No messages yet.</p></div>
   </div>
 
+  <div class="card">
+    <h2>Saved messages</h2>
+    <p class="note">The last 20 messages you opened, saved in this browser only.</p>
+    <div id="saved"></div>
+    <div class="buttons"><button id="clearSaved">Delete saved messages</button></div>
+  </div>
+
   <div class="card" id="reader">
     <h3 id="subject"></h3>
     <p class="note" id="from"></p>
@@ -213,18 +220,59 @@ function htmlToText(html) {
   return doc.body.textContent.replace(/\n\s*\n+/g, "\n\n").trim();
 }
 
+let savedMessages = [];
+try {
+  const stored = JSON.parse(localStorage.getItem("kingmail-saved"));
+  if (Array.isArray(stored)) savedMessages = stored;
+} catch (e) {}
+
+function setSaved(items) {
+  savedMessages = items;
+  try { localStorage.setItem("kingmail-saved", JSON.stringify(items)); } catch (e) {}
+  showSaved();
+}
+
+function showSaved() {
+  $("saved").textContent = "";
+  for (const m of savedMessages) {
+    const button = document.createElement("button");
+    button.className = "mail";
+    button.textContent = m.from + " - " + m.subject;
+    button.onclick = () => renderMessage(m);
+    $("saved").appendChild(button);
+  }
+}
+
+function renderMessage(m) {
+  $("subject").textContent = m.subject;
+  $("from").textContent = "From: " + m.from;
+  showText(m.text);
+  $("reader").style.display = "block";
+  $("reader").scrollIntoView({ behavior: "smooth" });
+}
+
 async function openMessage(id) {
   try {
-    const { message: m } = await api(inboxPath(address) + "/" + encodeURIComponent(id));
-    $("subject").textContent = m.subject || "(no subject)";
-    $("from").textContent = "From: " + (m.from || "Unknown");
-    showText((m.html && htmlToText(m.html)) || (m.text || "").trim() || "(empty message)");
-    $("reader").style.display = "block";
-    $("reader").scrollIntoView({ behavior: "smooth" });
+    const { message } = await api(inboxPath(address) + "/" + encodeURIComponent(id));
+    const m = {
+      id,
+      from: message.from || "Unknown",
+      subject: message.subject || "(no subject)",
+      text: ((message.html && htmlToText(message.html)) || (message.text || "").trim() || "(empty message)").slice(0, 20000)
+    };
+    renderMessage(m);
+    setSaved([m, ...savedMessages.filter(x => x.id !== id)].slice(0, 20));
   } catch (e) {
     setStatus("Could not open the message. " + e.message);
   }
 }
+
+$("clearSaved").onclick = () => {
+  if (!confirm("Delete all saved messages from this browser?")) return;
+  setSaved([]);
+  $("reader").style.display = "none";
+};
+showSaved();
 
 $("copy").onclick = async () => {
   if (!address) return;
