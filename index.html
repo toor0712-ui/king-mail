@@ -23,6 +23,7 @@
   .mail { display: block; width: 100%; text-align: left; background: #0d0f2b; margin-top: 8px; font-weight: 400; overflow-wrap: anywhere; }
   .mail.unread { border-left: 4px solid #a970ff; font-weight: 700; }
   #reader { display: none; }
+  h2 ~ h2 { margin-top: 16px; }
   #body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0; }
   a { color: #c4a1ff; }
   .note { font-size: .85rem; color: #aab; text-align: center; }
@@ -55,13 +56,6 @@
     <div id="inbox"><p class="note">No messages yet.</p></div>
   </div>
 
-  <div class="card">
-    <h2>Saved messages</h2>
-    <p class="note">The last 20 messages you opened, saved in this browser only.</p>
-    <div id="saved"></div>
-    <div class="buttons"><button id="clearSaved">Delete saved messages</button></div>
-  </div>
-
   <div class="card" id="reader">
     <h3 id="subject"></h3>
     <p class="note" id="from"></p>
@@ -69,6 +63,13 @@
     <div class="buttons">
       <button id="close">Close</button>
     </div>
+  </div>
+
+  <div class="card">
+    <h2>Saved messages</h2>
+    <p class="note">The last 20 messages you opened, saved in this browser only.</p>
+    <div id="saved"></div>
+    <div class="buttons"><button id="clearSaved">Delete saved messages</button></div>
   </div>
 
   <div class="card">
@@ -80,7 +81,7 @@
     <p>Do not use a temporary email for banking, passwords or any account you want to keep. Inboxes are public.</p>
   </div>
 
-  <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. Messages are deleted after 48 hours.</p>
+  <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. DummyInbox deletes messages after 48 hours; copies saved in your browser stay until removed.</p>
   <p class="note">Email service provided by <a href="https://dummyinbox.com" target="_blank" rel="noopener">DummyInbox</a></p>
   <p class="note"><a href="about.html">About</a> &middot; <a href="privacy.html">Privacy Policy</a></p>
 </main>
