@@ -22,7 +22,13 @@
   #status { text-align: center; color: #aab; min-height: 1.5em; margin-top: 10px; font-size: .9rem; }
   .mail { display: block; width: 100%; text-align: left; background: #0d0f2b; margin-top: 8px; font-weight: 400; overflow-wrap: anywhere; }
   .mail.unread { border-left: 4px solid #a970ff; font-weight: 700; }
-  #translate { text-align: right; margin-bottom: 8px; }
+  #translate { position: absolute; top: 12px; right: 16px; }
+  #translate select { padding: 8px 10px; border-radius: 8px; border: 1px solid #34387a; background: #181b45; color: #fff; }
+  h1 { padding-top: 32px; }
+  footer { margin: 32px -16px -24px; padding: 24px 16px; background: #181b45; border-top: 1px solid #34387a; }
+  footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; margin-bottom: 16px; font-weight: 600; }
+  footer nav a { text-decoration: none; }
+  footer nav a:hover { text-decoration: underline; }
   #qr { display: none; width: max-content; margin: 12px auto 0; padding: 12px; background: #fff; border-radius: 10px; }
   #reader { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #34387a; }
   h2 ~ h2 { margin-top: 16px; }
@@ -84,11 +90,18 @@
     <h2>When not to use it</h2>
     <p>Do not use a temporary email for banking, passwords or any account you want to keep. Inboxes are public.</p>
   </div>
+</main>
 
+<footer>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="what-is-temp-mail.html">What is temp mail?</a>
+    <a href="about.html">About</a>
+    <a href="privacy.html">Privacy Policy</a>
+  </nav>
   <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. DummyInbox deletes messages after 48 hours; copies saved in your browser stay until removed.</p>
   <p class="note">Email service provided by <a href="https://dummyinbox.com" target="_blank" rel="noopener">DummyInbox</a></p>
-  <p class="note"><a href="what-is-temp-mail.html">What is temp mail?</a> &middot; <a href="about.html">About</a> &middot; <a href="privacy.html">Privacy Policy</a></p>
-</main>
+</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
