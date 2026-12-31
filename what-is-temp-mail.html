@@ -11,6 +11,12 @@
   main { max-width: 720px; margin: 0 auto; background: #181b45; border: 1px solid #34387a; border-radius: 14px; padding: 20px; }
   h2 { font-size: 1.1rem; margin-top: 20px; }
   a { color: #c4a1ff; }
+  body { margin: 0; }
+  footer { margin: 32px -16px -24px; padding: 24px 16px; background: #181b45; border-top: 1px solid #34387a; text-align: center; }
+  footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; margin-bottom: 16px; font-weight: 600; }
+  footer nav a { text-decoration: none; }
+  footer nav a:hover { text-decoration: underline; }
+  .note { font-size: .85rem; color: #aab; }
 </style>
 </head>
 <body>
@@ -79,5 +85,16 @@
 <p><strong>Why has my message not arrived?</strong> Wait a minute and press Refresh. Check that the address was typed correctly. The website you used may also block temporary addresses.</p>
 <p><strong>Is it free?</strong> Yes, KING Mail is free to use.</p>
 </main>
+
+<footer>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="what-is-temp-mail.html">What is temp mail?</a>
+    <a href="about.html">About</a>
+    <a href="privacy.html">Privacy Policy</a>
+  </nav>
+  <p class="note">Inboxes are public: anyone who knows the address can read it. Don't use it for passwords or important accounts. DummyInbox deletes messages after 48 hours; copies saved in your browser stay until removed.</p>
+  <p class="note">Email service provided by <a href="https://dummyinbox.com" target="_blank" rel="noopener">DummyInbox</a></p>
+</footer>
 </body>
 </html>
