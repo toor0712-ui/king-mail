@@ -22,6 +22,7 @@
   #address { width: 100%; padding: 14px; font-size: 1.05rem; text-align: center; background: #0d0f2b; color: #fff; border: 1px dashed #a970ff; border-radius: 10px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   button { flex: 1; min-width: 120px; padding: 11px; border: 0; border-radius: 10px; background: #7c3aed; color: #fff; font-weight: 600; cursor: pointer; }
+  button.danger { background: transparent; border: 1px solid #f87171; color: #fca5a5; }
   button:disabled { opacity: .5; cursor: wait; }
   #status { text-align: center; color: #aab; min-height: 1.5em; margin-top: 10px; font-size: .9rem; }
   .mail { display: block; width: 100%; text-align: left; background: #0d0f2b; margin-top: 8px; font-weight: 400; overflow-wrap: anywhere; }
@@ -59,13 +60,7 @@
     </div>
     <div id="qr" class="notranslate" translate="no"></div>
     <p id="status" role="status"></p>
-  </div>
-
-  <div class="card">
-    <h2>My addresses</h2>
-    <p class="note">Your last 10 addresses, saved in this browser only.</p>
-    <div id="history" class="notranslate" translate="no"></div>
-    <div class="buttons"><button id="clear">Clear list</button></div>
+    <p class="note">Inboxes are public: anyone who knows the address can read its messages.</p>
   </div>
 
   <div class="card">
@@ -82,10 +77,17 @@
   </div>
 
   <div class="card">
+    <h2>My addresses</h2>
+    <p class="note">Your last 10 addresses, saved in this browser only.</p>
+    <div id="history" class="notranslate" translate="no"></div>
+    <div class="buttons"><button id="clear" class="danger">Clear list</button></div>
+  </div>
+
+  <div class="card">
     <h2>Saved messages</h2>
     <p class="note">The last 20 messages you opened, saved in this browser only.</p>
     <div id="saved" class="notranslate" translate="no"></div>
-    <div class="buttons"><button id="clearSaved">Delete saved messages</button></div>
+    <div class="buttons"><button id="clearSaved" class="danger">Delete saved messages</button></div>
   </div>
 
   <div class="card">
@@ -262,6 +264,8 @@ function setSaved(items) {
 
 function showSaved() {
   $("saved").textContent = "";
+  $("clearSaved").parentElement.style.display = savedMessages.length ? "flex" : "none";
+  if (!savedMessages.length) $("saved").innerHTML = '<p class="note">No saved messages yet.</p>';
   for (const m of savedMessages) {
     const button = document.createElement("button");
     button.className = "mail";
