@@ -54,6 +54,19 @@
   .box a { color: #6d28d9; }
   .box button.danger { border-color: #dc2626; color: #b91c1c; }
   .box #reader { border-top-color: #e5e7ef; }
+  /* 3D effects */
+  h1 img { animation: spin 5s linear infinite; }
+  @keyframes spin { from { transform: perspective(300px) rotateY(0); } to { transform: perspective(300px) rotateY(360deg); } }
+  .card { box-shadow: 0 10px 0 -2px #090a1f, 0 18px 30px rgba(0,0,0,.45); margin-bottom: 26px; }
+  .buttons button { box-shadow: 0 5px 0 #4c1d95; transition: transform .1s, box-shadow .1s; }
+  .buttons button:active { transform: translateY(4px); box-shadow: 0 1px 0 #4c1d95; }
+  .buttons button.danger { box-shadow: 0 5px 0 #7f1d1d; }
+  #tilt { transition: transform .15s ease-out; }
+  @media (prefers-reduced-motion: reduce) { h1 img { animation: none; } #tilt { transition: none; } }
+  /* Royal seal */
+  #tilt { border-color: #d4a53a; }
+  #seal { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; color: #f5cd6b; font-weight: 700; }
+  #seal svg { width: 74px; height: 56px; filter: drop-shadow(0 4px 0 #6b4e10); }
 </style>
 </head>
 <body>
@@ -62,7 +75,15 @@
   <h1><img src="icon-192.png?v=4" alt="" width="48" height="48"> KING <span>Mail</span></h1>
   <p class="sub">Free temporary email address</p>
 
-  <div class="card">
+  <div class="card" id="tilt">
+    <div id="seal" class="notranslate" translate="no">
+      <svg viewBox="0 0 74 56" aria-hidden="true">
+        <path d="M6 46 L2 10 L22 28 L37 4 L52 28 L72 10 L68 46 Z" fill="#f5c542"/>
+        <rect x="6" y="46" width="62" height="8" rx="3" fill="#d4a53a"/>
+        <circle cx="19" cy="38" r="5"/><circle cx="37" cy="32" r="7"/><circle cx="55" cy="38" r="5"/>
+      </svg>
+      <span id="sealName"></span>
+    </div>
     <input id="address" class="notranslate" translate="no" readonly value="Creating your address..." aria-label="Your temporary email address">
     <div class="buttons">
       <button id="copy">Copy</button>
@@ -204,7 +225,20 @@ function openAddress(a) {
   loadInbox();
 }
 
+// The same address always gets the same seal.
+function showSeal(a) {
+  let n = 2166136261;
+  for (const c of a) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
+  const gems = [["Ruby", "#e11d48"], ["Emerald", "#10b981"], ["Sapphire", "#2563eb"], ["Amethyst", "#9333ea"], ["Pearl", "#f8fafc"], ["Onyx", "#111827"]];
+  const animals = ["Lion", "Falcon", "Tiger", "Wolf", "Eagle", "Dragon", "Panther", "Phoenix"];
+  const pick = shift => gems[(n >>> shift) % gems.length];
+  const main = pick(0);
+  [pick(5), main, pick(11)].forEach((gem, i) => $("seal").querySelectorAll("circle")[i].setAttribute("fill", gem[1]));
+  $("sealName").textContent = "The " + main[0] + " " + animals[(n >>> 17) % animals.length];
+}
+
 function showAccount() {
+  showSeal(address);
   $("qr").style.display = "none";
   remember(address);
   $("address").value = address;
@@ -362,6 +396,16 @@ $("qrButton").onclick = () => {
   new QRCode(box, { text: address, width: 180, height: 180 });
   box.style.display = "block";
 };
+const tilt = $("tilt");
+if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+  tilt.onmousemove = e => {
+    const r = tilt.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - .5;
+    const y = (e.clientY - r.top) / r.height - .5;
+    tilt.style.transform = "perspective(900px) rotateX(" + (-y * 6) + "deg) rotateY(" + (x * 6) + "deg)";
+  };
+  tilt.onmouseleave = () => tilt.style.transform = "";
+}
 $("close").onclick = () => $("reader").style.display = "none";
 
 try { address = localStorage.getItem("kingmail-address"); } catch (e) {}
