@@ -42,6 +42,18 @@
   footer .row a { color: #aab; text-decoration: none; }
   footer .row a:hover { color: #fff; text-decoration: underline; }
   footer p { margin: 12px 0 0; font-size: .8rem; color: #aab; text-align: center; }
+  .box { background: #fff; color: #1f2333; border-color: #dfe1ea; padding: 0; overflow: hidden; }
+  .tabs { display: flex; border-bottom: 1px solid #e5e7ef; }
+  .tabs button { min-width: 0; border-radius: 0; background: transparent; color: #5f6475; padding: 14px 6px; border-bottom: 3px solid transparent; }
+  .tabs button[aria-selected="true"] { color: #6d28d9; border-bottom-color: #7c3aed; }
+  .panel { padding: 8px 12px 14px; }
+  .box .note { color: #5f6475; padding: 8px 0; }
+  .box .mail { background: #fff; color: #1f2333; margin: 0; border-radius: 0; border-bottom: 1px solid #e5e7ef; }
+  .box .mail:hover { background: #f3f1fb; }
+  .box .mail.unread { border-left: 4px solid #7c3aed; background: #f5f3ff; }
+  .box a { color: #6d28d9; }
+  .box button.danger { border-color: #dc2626; color: #b91c1c; }
+  .box #reader { border-top-color: #e5e7ef; }
 </style>
 </head>
 <body>
@@ -63,31 +75,36 @@
     <p class="note">Inboxes are public: anyone who knows the address can read its messages.</p>
   </div>
 
-  <div class="card">
-    <h2>Inbox</h2>
-    <div id="inbox" class="notranslate" translate="no"><p class="note">No messages yet.</p></div>
-    <div id="reader" class="notranslate" translate="no">
-      <h3 id="subject"></h3>
-      <p class="note" id="from"></p>
-      <div id="body"></div>
-      <div class="buttons">
-        <button id="close">Close</button>
+  <div class="card box">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabInbox" data-panel="panelInbox" aria-selected="true">Inbox</button>
+      <button type="button" role="tab" id="tabHistory" data-panel="panelHistory" aria-selected="false">My addresses</button>
+      <button type="button" role="tab" id="tabSaved" data-panel="panelSaved" aria-selected="false">Saved messages</button>
+    </div>
+
+    <div class="panel" id="panelInbox" role="tabpanel" aria-labelledby="tabInbox">
+      <div id="inbox" class="notranslate" translate="no"><p class="note">No messages yet.</p></div>
+      <div id="reader" class="notranslate" translate="no">
+        <h3 id="subject"></h3>
+        <p class="note" id="from"></p>
+        <div id="body"></div>
+        <div class="buttons">
+          <button id="close">Close</button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <div class="card">
-    <h2>My addresses</h2>
-    <p class="note">Your last 10 addresses, saved in this browser only.</p>
-    <div id="history" class="notranslate" translate="no"></div>
-    <div class="buttons"><button id="clear" class="danger">Clear list</button></div>
-  </div>
+    <div class="panel" id="panelHistory" role="tabpanel" aria-labelledby="tabHistory" hidden>
+      <p class="note">Your last 10 addresses, saved in this browser only.</p>
+      <div id="history" class="notranslate" translate="no"></div>
+      <div class="buttons"><button id="clear" class="danger">Clear list</button></div>
+    </div>
 
-  <div class="card">
-    <h2>Saved messages</h2>
-    <p class="note">The last 20 messages you opened, saved in this browser only.</p>
-    <div id="saved" class="notranslate" translate="no"></div>
-    <div class="buttons"><button id="clearSaved" class="danger">Delete saved messages</button></div>
+    <div class="panel" id="panelSaved" role="tabpanel" aria-labelledby="tabSaved" hidden>
+      <p class="note">The last 20 messages you opened, saved in this browser only.</p>
+      <div id="saved" class="notranslate" translate="no"></div>
+      <div class="buttons"><button id="clearSaved" class="danger">Delete saved messages</button></div>
+    </div>
   </div>
 
   <div class="card">
@@ -169,7 +186,18 @@ function showHistory() {
   }
 }
 
+function showTab(id) {
+  for (const tab of document.querySelectorAll(".tabs button")) {
+    const on = tab.id === id;
+    tab.setAttribute("aria-selected", on);
+    $(tab.dataset.panel).hidden = !on;
+  }
+  $("reader").style.display = "none";
+}
+for (const tab of document.querySelectorAll(".tabs button")) tab.onclick = () => showTab(tab.id);
+
 function openAddress(a) {
+  showTab("tabInbox");
   address = a;
   try { localStorage.setItem("kingmail-address", a); } catch (e) {}
   showAccount();
